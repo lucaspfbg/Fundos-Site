@@ -100,7 +100,7 @@
         <div id="periodos" class="pilulas">
           <button data-p="Mês">Mês</button><button data-p="Ano">Ano</button><button data-p="3 Meses">3 meses</button>
           <button data-p="12 Meses">12 meses</button><button data-p="24 Meses">24 meses</button><button data-p="36 Meses">36 meses</button>
-          <button data-p="Vida Toda">Desde o início</button><button data-p="Personalizado">Personalizado</button>
+          <button data-p="60 Meses">5 anos</button><button data-p="Vida Toda">Desde o início</button><button data-p="Personalizado">Personalizado</button>
         </div>
         <label id="campoMes" class="campo" hidden>Mês de referência <input id="refMes" type="month"></label>
         <label id="campoAno" class="campo" hidden>Ano de referência <input id="refAno" type="number" min="2005" max="2100" step="1"></label>
@@ -430,8 +430,10 @@
       <div id="pgCarteira" class="pagina" role="tabpanel" aria-labelledby="abaCarteira" data-pagina="carteira" hidden>
       <div class="barra barra-cart">
         <div id="cartPers" class="pilulas seg-ouro" role="group" aria-label="Período da carteira">
-          <button type="button" data-cm="12">12 meses</button><button type="button" data-cm="24">24 meses</button><button type="button" data-cm="36">36 meses</button>
-          <button type="button" data-cm="60">5 anos</button><button id="cartPeriodo" type="button" title="Usa as datas do período escolhido na análise">Período da análise</button></div>
+          <button type="button" data-cm="mes" title="Mês de referência escolhido na análise">Mês</button><button type="button" data-cm="ano" title="Ano de referência escolhido na análise">Ano</button>
+          <button type="button" data-cm="3">3 meses</button><button type="button" data-cm="12">12 meses</button><button type="button" data-cm="24">24 meses</button><button type="button" data-cm="36">36 meses</button>
+          <button type="button" data-cm="60">5 anos</button><button type="button" data-cm="inicio" title="Desde que todos os ativos da carteira têm cotas">Desde o início</button>
+          <button id="cartPers0" type="button" title="Escolha as datas em De e Até">Personalizado</button><button id="cartPeriodo" type="button" title="Usa as datas do período escolhido na análise">Período da análise</button></div>
         <div class="cart-datas"><label>De <input id="cartIni" type="date"></label><label>Até <input id="cartFim" type="date"></label></div>
         <input id="cartDestaque" class="barra-dest" type="search" placeholder="Destacar fundo…" aria-label="Destacar fundo nos gráficos e tabelas da carteira" autocomplete="off" spellcheck="false">
         <button class="sec mini-btn" type="button" data-enviar="cart" title="Leva os fundos desta carteira para a análise ou para um ranking, sem buscar de novo" aria-label="Enviar para análise ou ranking"><svg class="ico" aria-hidden="true"><use href="#i-enviar"/></svg><span class="rot">Enviar para análise ou ranking…</span></button>

@@ -27,7 +27,7 @@ const brPct = (v, c = 2) => (typeof v !== "number" || Number.isNaN(v) ? "" : br(
 const cnpjFmt = (c) => (c || "").replace(/^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 const normCnpj = (c) => String(c).toUpperCase().replace(/[^0-9A-Z]/g, "").padStart(14, "0");     // aceita o CNPJ alfanumérico (2026+)
 const pl = (n) => (Number(n) === 1 ? "" : "s");                                   // plural: `${n} fundo${pl(n)}`
-const rotPer = (p) => (p === "Vida Toda" ? "Desde o início" : p.replace(" Meses", " meses"));     // rótulo do período na tela (a chave interna continua "12 Meses")
+const rotPer = (p) => (p === "Vida Toda" ? "Desde o início" : p === "60 Meses" ? "5 anos" : p.replace(" Meses", " meses"));     // rótulo do período na tela (a chave interna continua "12 Meses")
 const ico = (n) => `<svg class="ico" aria-hidden="true"><use href="#i-${n}"/></svg>`;      // ícones do <svg> no topo do index.html
 
 // ---------- dados de fora (conta da equipe, arquivos importados, backup e o que ficou guardado no navegador): só entra o formato esperado.
@@ -55,7 +55,22 @@ function cartSegura(c) {
     ref: r ? { tipo: r.tipo, v: r.v, rot: txtSeguro(c.ref.rot) || (r.tipo === "i" ? nomeIndice(r.v) : cnpjFmt(r.v)) } : { tipo: "i", v: "CDI", rot: "CDI" },
     rebal: [0, 1, 3, 6, 12].includes(Number(c.rebal)) ? Number(c.rebal) : 0, valor: Math.max(0, numSeguro(c.valor, 10000)), ini: dataSegura(c.ini), fim: dataSegura(c.fim),
     nome: txtSeguro(c.nome, 80) || "",                                     // nome da carteira salva que foi carregada (vazio: montada aqui)
-    perMeses: [12, 24, 36, 60].includes(Number(c.perMeses)) ? Number(c.perMeses) : 0 };
+    perMeses: perCartSeguro(c.perMeses) };
+}
+// período da carteira: N meses (3, 12, 24, 36, 60), "mes", "ano" ou "inicio"; 0 = datas escolhidas à mão (Personalizado)
+const PER_CART = [3, 12, 24, 36, 60, "mes", "ano", "inicio"];
+function perCartSeguro(p) { const n = Number(p); return PER_CART.includes(n) ? n : PER_CART.includes(p) ? p : 0; }
+// datas [início, fim] (em dias) de um período da carteira; Mês e Ano usam a referência escolhida na lateral da análise
+function datasPerCart(p) {
+  const f = fimBase();
+  if (p === "mes") { const [a, m] = ($("#refMes").value || "").split("-").map(Number); if (!a) return null;
+    const i = diaYMD(a, m, 1); return [i, Math.min(f, somarMeses(i, 1) - 1)]; }
+  if (p === "ano") { const a = Number($("#refAno").value); if (!a) return null; return [diaYMD(a, 1, 1), Math.min(f, diaYMD(a, 12, 31))]; }
+  if (p === "inicio") {             // desde que todos os ativos têm cotas (a simulação só começa aí de qualquer jeito)
+    const prim = st.cart.itens.map(serieItem).filter(Boolean).map((s) => s.d[0]);
+    return [prim.length ? Math.max(...prim) : diaYMD(2000, 1, 1), f];
+  }
+  return [somarMeses(f, -p), f];
 }
 // tipo de cálculo: só métricas que existem, pesos numéricos, grupos conhecidos, índice conhecido e período em meses
 function modeloSeguro(M) {
@@ -868,7 +883,8 @@ function apelidos(cnpjs) {
   }
   return out;
 }
-const paramsAtuais = () => JSON.stringify({ sel: st.sel, per: [...st.periodos], mes: $("#refMes").value, ano: $("#refAno").value,
+// todos os períodos já são calculados: trocar a marcação na lateral não deixa o resultado desatualizado (só o personalizado)
+const paramsAtuais = () => JSON.stringify({ sel: st.sel, pers: st.periodos.has("Personalizado"), mes: $("#refMes").value, ano: $("#refAno").value,
   ini: $("#pIni").value, fim: $("#pFim").value, peso: $("#peso").value, pp: !!st.pesoPeriodo });
 
 // Fundo que parou de enviar cotas antes da data final comum: cancelado, em liquidação ou sem dados recentes.
@@ -913,7 +929,8 @@ async function calcular() {
     const peso = Number($("#peso").value) / 100;
     const apel = apelidos(sel);
     const res = { apelidos: apel, fundos, periodos: {}, fimComum, fimPer, sel };
-    for (const per of PERIODOS.filter((p) => st.periodos.has(p))) {
+    // calcula todos os períodos (a barra do topo troca entre eles sem novo cálculo); o personalizado só se estiver marcado
+    for (const per of PERIODOS.filter((p) => p !== "Personalizado" || st.periodos.has(p))) {
       const ref = per === "Mês" ? diaYMD(ma, mm, 15) : per === "Ano" ? diaYMD(Number($("#refAno").value), 1, 1) : null;
       const linhas = [], semDados = [], series = new Map();
       for (const c of sel) {
@@ -930,7 +947,7 @@ async function calcular() {
       res.periodos[per] = { linhas, semDados, series };
     }
     st.res = res; st.params = paramsAtuais(); st.zoom = {}; st.zoomG = {};
-    if (!res.periodos[st.perAtivo]) st.perAtivo = Object.keys(res.periodos)[0];
+    st.perAtivo = PERIODOS.find((p) => st.periodos.has(p)) || Object.keys(res.periodos)[0];     // abre no primeiro período marcado na lateral
     // janela móvel: padrão de 5 anos de aplicações até a última cota
     if (fimComum != null) {
       if (!$("#jmFim").value || st.jmFimAuto !== false) $("#jmFim").value = isoDe(fimComum);
@@ -1626,7 +1643,8 @@ function renderResultado({ semCarteira = false } = {}) {     // semCarteira: só
   const res = st.res;
   aplicarMinimizados();
   if (!res) return;
-  const pers = Object.keys(res.periodos);
+  // períodos sem nenhum fundo calculado (ex.: 5 anos com fundos novos) não aparecem na barra, a não ser o que está aberto
+  const pers = Object.keys(res.periodos).filter((p) => p === st.perAtivo || res.periodos[p].linhas.length);
   $("#barraPer").innerHTML = pers.map((p) => `<button data-per="${p}" aria-pressed="${p === st.perAtivo}">${rotPer(p)}</button>`).join("");
   desenharTravar();
   const dados = res.periodos[st.perAtivo];
@@ -2183,7 +2201,8 @@ function renderCarteira() {
   $("#secCart").hidden = false;
   const c = st.cart;
   // período escolhido numa pílula ("12 meses"…): as datas andam junto com a base (últimos N meses até a cota mais recente)
-  if (c.perMeses) { const f = fimBase(), ini = isoDe(somarMeses(f, -c.perMeses)), fim = isoDe(f); if (c.ini !== ini || c.fim !== fim) { c.ini = ini; c.fim = fim; salvarCart(); } }
+  const dp = c.perMeses ? datasPerCart(c.perMeses) : null;
+  if (dp) { const ini = isoDe(dp[0]), fim = isoDe(dp[1]); if (c.ini !== ini || c.fim !== fim) { c.ini = ini; c.fim = fim; salvarCart(); } }
   if (!c.ini || !c.fim) { c.perMeses = 12; const f = fimBase(); c.ini = isoDe(somarMeses(f, -12)); c.fim = isoDe(f); salvarCart(); }   // padrão: 12 meses
   if (!st.cartComp) { $("#cartNomeTit").hidden = !c.nome; $("#cartNomeTit").textContent = c.nome; }
   $("#cartRebal").value = String(c.rebal); $("#cartValor").value = c.valor; $("#cartIni").value = c.ini; $("#cartFim").value = c.fim; marcarPeriodoCart();
@@ -2211,10 +2230,11 @@ function atualizarSoma() {
   $("#cartSoma").innerHTML = st.cart.itens.length ? `Soma dos pesos: <b style="color:var(${cem ? "--pos" : "--neg"})">${br(s, cem ? 0 : 1)}%</b>` +
     (cem ? "" : " (o cálculo usa os pesos proporcionais, como se somassem 100%)") : "";
 }
-// pílulas de período da carteira: acesas quando as datas são exatamente os últimos N meses até a cota mais recente da base
+// pílulas de período da carteira: acesa a do período escolhido; "Personalizado" quando as datas foram escolhidas à mão
 function marcarPeriodoCart() {
-  const c = st.cart, fim = fimBase();
-  for (const b of $$("#cartPers [data-cm]")) b.setAttribute("aria-pressed", String(c.fim === isoDe(fim) && c.ini === isoDe(somarMeses(fim, -Number(b.dataset.cm)))));
+  const p = st.cart.perMeses;
+  for (const b of $$("#cartPers [data-cm]")) b.setAttribute("aria-pressed", String(String(p) === b.dataset.cm));
+  $("#cartPers0").setAttribute("aria-pressed", String(!p));
 }
 function usarPeriodoAtivo(recalcular = true) {
   const c = st.cart, ctx = st.ctx;
@@ -2636,7 +2656,8 @@ document.addEventListener("click", (e) => {
   }
   else if (t.id === "cartLimpar") { if (c.itens.length && !confirm("Tirar todos os ativos da carteira?")) return; c.itens = []; c.nome = ""; salvarCart(); renderCarteira(); }
   else if (t.id === "cartPeriodo") usarPeriodoAtivo(true);
-  else if (t.closest?.("#cartPers [data-cm]")) { c.perMeses = Number(t.closest("[data-cm]").dataset.cm); renderCarteira(); }     // renderCarteira acerta as datas e salva
+  else if (t.id === "cartPers0") { c.perMeses = 0; salvarCart(); marcarPeriodoCart(); $("#cartIni").focus(); }      // Personalizado: as datas ficam como estão, para editar
+  else if (t.closest?.("#cartPers [data-cm]")) { c.perMeses = perCartSeguro(t.closest("[data-cm]").dataset.cm); renderCarteira(); }     // renderCarteira acerta as datas e salva
   else if (t.closest?.("#cartRelModo button")) { const m = t.closest("button").dataset.m, r = st.cartUI.rel; r.on = m !== "abs"; if (r.on) r.modo = m; semZoom("gCartEvol"); renderCartAcum(); }
   else if (t.closest?.("#cartRiscoEixo button")) { st.cartUI.eixo = t.closest("button").dataset.e; delete st.ord.cartRisco; semZoom("gCartRR"); renderCartRisco(); }
   else if (t.id === "cartJmAtualizar") {
@@ -2904,9 +2925,11 @@ const tabelaMetricasRel = (nome, linhas, colunas) => ({ nome, colunas: colunas.m
   linhas: linhas.map((l) => colunas.map((c) => (c.chave === "Fundo" ? (l._parado ? `${l.Fundo} (${l._parado.rot.toLowerCase()})` : l.Fundo) : l[c.chave]))) });
 
 // ---------- dados usados nos cálculos ("um embaixo do outro")
-function faixasFundos() {                      // período de cada fundo: da menor data inicial à maior data final entre os períodos calculados
+// períodos que vão para o relatório: os marcados na lateral e o aberto na tela (todos são calculados, mas o relatório não cresce à toa)
+const periodosRel = () => Object.keys(st.res.periodos).filter((p) => st.periodos.has(p) || p === st.perAtivo);
+function faixasFundos() {                      // período de cada fundo: da menor data inicial à maior data final entre os períodos do relatório
   const fx = new Map();
-  for (const p of Object.values(st.res.periodos)) for (const l of p.linhas) {
+  for (const p of periodosRel().map((k) => st.res.periodos[k])) for (const l of p.linhas) {
     const a = fx.get(l._c); fx.set(l._c, a ? [Math.min(a[0], l["Data Inicial"]), Math.max(a[1], l["Data Final"])] : [l["Data Inicial"], l["Data Final"]]);
   }
   return fx;
@@ -3008,11 +3031,11 @@ function blocosRel(k) {
     }
     case "met": {
       const cols = COLUNAS.map(([, n, t]) => ({ chave: n, nome: n, tipo: t }));
-      for (const p of Object.keys(res.periodos)) { const L = res.periodos[p].linhas;
+      for (const p of periodosRel()) { const L = res.periodos[p].linhas;
         const { chaves: _k, ...t } = tabelaDaTela(`Métricas ${p}`, "met", colunasResumoMetricas(), linhasTelaMetricas(res.periodos[p]));
         B.push({ tipo: "tabela", ...t },
           { tipo: "tabela", soExcel: true, aba: `Métricas ${p} - todas`, ...anexarXPRel(tabelaMetricasRel(`Métricas ${p} - todas as métricas`, L, cols), (k) => L[k]._c) }); }
-      return { titulo: "Métricas", blocos: B, nota: "Uma tabela por período calculado, com as colunas da tabela da tela. No Excel, uma aba a mais com todas as métricas." };
+      return { titulo: "Métricas", blocos: B, nota: "Uma tabela por período marcado na lateral (e o aberto na tela), com as colunas da tabela da tela. No Excel, uma aba a mais com todas as métricas." };
     }
     case "acum": img("gAcum", "Rentabilidade acumulada"); B.push({ tipo: "tabela", ...tabelaFinal("gAcum", "Rentab. acumulada - final") }, { tipo: "tabela", ...tabelaDoGrafico("gAcum", "Rentab. acumulada - diária") });
       return { titulo: `Rentabilidade acumulada · ${per}${st.rel.on ? ` · relativa a ${st.rel.alvo} (${st.rel.modo === "dif" ? "diferença" : "% do alvo"})` : ""}`, blocos: B };

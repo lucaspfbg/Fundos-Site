@@ -1,8 +1,8 @@
 // Cálculos das métricas (tradução do calculos.py / macro inicioTudo do VBA).
 // Datas são representadas como número de dias desde 01/01/1970 (UTC) para ficar rápido.
 
-export const PERIODOS = ["Mês", "Ano", "3 Meses", "12 Meses", "24 Meses", "36 Meses", "Vida Toda", "Personalizado"];
-const MESES_PERIODO = { "3 Meses": 3, "12 Meses": 12, "24 Meses": 24, "36 Meses": 36 };
+export const PERIODOS = ["Mês", "Ano", "3 Meses", "12 Meses", "24 Meses", "36 Meses", "60 Meses", "Vida Toda", "Personalizado"];
+const MESES_PERIODO = { "3 Meses": 3, "12 Meses": 12, "24 Meses": 24, "36 Meses": 36, "60 Meses": 60 };
 // "N Meses" com qualquer N (ex.: "18 Meses", "48 Meses"): usado pelos tipos de cálculo dos rankings
 export const mesesDoPeriodo = (p) => MESES_PERIODO[p] ?? (/^\s*(\d{1,3})\s*mes(es)?\s*$/i.test(String(p)) ? Number(String(p).match(/\d+/)[0]) : null);
 const NORMINV_95 = 1.6448536269514722;
