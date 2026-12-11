@@ -925,7 +925,11 @@ async function calcular() {
     // Fundo sem cota nesse intervalo fica de fora (com aviso); o que parou no meio vai até a própria última cota (⊘).
     const fimDados = st.meta ? diaDe(new Date(st.meta.ultimo_dado)) : undefined;
     const fimPer = fimDados == null ? fimComum : Math.max(fimDados, fimComum ?? -Infinity);
-    const opc = { ref: null, ini: diaDe(new Date($("#pIni").value)), fim: diaDe(new Date($("#pFim").value)), fimComum: fimPer };
+    // "Ótimo": começa na 1ª cota do fundo mais novo da seleção (daí em diante todos têm cotas)
+    let iniOtimo = -Infinity;
+    for (const f of fundos.values()) if (f.d.length) iniOtimo = Math.max(iniOtimo, f.d[0]);
+    const opc = { ref: null, ini: diaDe(new Date($("#pIni").value)), fim: diaDe(new Date($("#pFim").value)), fimComum: fimPer,
+      iniOtimo: Number.isFinite(iniOtimo) ? iniOtimo : undefined };
     const peso = Number($("#peso").value) / 100;
     const apel = apelidos(sel);
     const res = { apelidos: apel, fundos, periodos: {}, fimComum, fimPer, sel };

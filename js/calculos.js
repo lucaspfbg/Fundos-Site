@@ -1,7 +1,8 @@
 // Cálculos das métricas (tradução do calculos.py / macro inicioTudo do VBA).
 // Datas são representadas como número de dias desde 01/01/1970 (UTC) para ficar rápido.
 
-export const PERIODOS = ["Mês", "Ano", "3 Meses", "12 Meses", "24 Meses", "36 Meses", "60 Meses", "Vida Toda", "Personalizado"];
+// "Ótimo": desde a data em que todos os fundos selecionados já têm cotas (a 1ª cota do fundo mais novo)
+export const PERIODOS = ["Mês", "Ano", "3 Meses", "12 Meses", "24 Meses", "36 Meses", "60 Meses", "Vida Toda", "Ótimo", "Personalizado"];
 const MESES_PERIODO = { "3 Meses": 3, "12 Meses": 12, "24 Meses": 24, "36 Meses": 36, "60 Meses": 60 };
 // "N Meses" com qualquer N (ex.: "18 Meses", "48 Meses"): usado pelos tipos de cálculo dos rankings
 export const mesesDoPeriodo = (p) => MESES_PERIODO[p] ?? (/^\s*(\d{1,3})\s*mes(es)?\s*$/i.test(String(p)) ? Number(String(p).match(/\d+/)[0]) : null);
@@ -56,7 +57,7 @@ export function lowerBound(arr, x) { let lo = 0, hi = arr.length; while (lo < hi
 export function upperBound(arr, x) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] <= x) lo = m + 1; else hi = m; } return lo; }
 
 // início e fim teóricos do período (antes de procurar as cotas)
-export function limitesPeriodo(d, periodo, { ref, ini, fim, fimComum } = {}) {
+export function limitesPeriodo(d, periodo, { ref, ini, fim, fimComum, iniOtimo } = {}) {
   if (!d.length) return null;
   let limIni, limFim;
   if (periodo === "Mês") { const [a, m] = partes(ref); limIni = diaYMD(a, m, 1); limFim = fimDoMes(ref); }
@@ -65,6 +66,7 @@ export function limitesPeriodo(d, periodo, { ref, ini, fim, fimComum } = {}) {
   // (o VBA usava a última cota de cada fundo, o que dava períodos diferentes para fundos cancelados)
   else if (mesesDoPeriodo(periodo)) { limFim = fimComum ?? d[d.length - 1]; limIni = somarMeses(limFim, -mesesDoPeriodo(periodo)); }
   else if (periodo === "Vida Toda") { limIni = d[0]; limFim = d[d.length - 1]; }
+  else if (periodo === "Ótimo") { limIni = iniOtimo ?? d[0]; limFim = fimComum ?? d[d.length - 1]; }
   else { limIni = ini; limFim = fim; }
   return [limIni, limFim];
 }
