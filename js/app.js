@@ -2241,12 +2241,6 @@ function marcarPeriodoCart() {
   for (const b of $$("#cartPers [data-cm]")) b.setAttribute("aria-pressed", String(String(p) === b.dataset.cm));
   $("#cartPers0").setAttribute("aria-pressed", String(!p));
 }
-function usarPeriodoAtivo(recalcular = true) {
-  const c = st.cart, ctx = st.ctx;
-  const fim = ctx ? ctx.dFim : fimBase(), ini = ctx ? ctx.dIni : somarMeses(fim, -36);
-  c.ini = isoDe(ini); c.fim = isoDe(fim); c.perMeses = 0; salvarCart();
-  if (recalcular) renderCarteira();
-}
 
 // ---------- simulação e resumo (indicadores + contribuição de cada ativo)
 // simulação e estatísticas de uma carteira no período (a montada na página e cada carteira comparada usam o mesmo cálculo)
@@ -2666,7 +2660,6 @@ document.addEventListener("click", (e) => {
     salvarCart(); renderCarteira();
   }
   else if (t.id === "cartLimpar") { if (c.itens.length && !confirm("Tirar todos os ativos da carteira?")) return; c.itens = []; c.nome = ""; salvarCart(); renderCarteira(); }
-  else if (t.id === "cartPeriodo") usarPeriodoAtivo(true);
   else if (t.id === "cartPers0") { c.perMeses = 0; salvarCart(); marcarPeriodoCart(); $("#cartIni").focus(); }      // Personalizado: as datas ficam como estão, para editar
   else if (t.closest?.("#cartPers [data-cm]")) { c.perMeses = perCartSeguro(t.closest("[data-cm]").dataset.cm); renderCarteira(); }     // renderCarteira acerta as datas e salva
   else if (t.closest?.("#cartRelModo button")) { const m = t.closest("button").dataset.m, r = st.cartUI.rel; r.on = m !== "abs"; if (r.on) r.modo = m; semZoom("gCartEvol"); renderCartAcum(); }
