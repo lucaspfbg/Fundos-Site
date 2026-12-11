@@ -1552,9 +1552,12 @@ tr.grupo.sem-itens td { cursor: default; }
 .pilulas.seg-ouro > button:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
 .pilulas.seg-ouro .ico { width: 13px; height: 13px; }
 .pilulas.seg-ouro:empty { display: none; }
-#rkPills::before, #barraPer::before, #cartPers::before { flex: none; padding: 0 6px 0 9px; font: 800 10.5px var(--f-corpo); letter-spacing: .08em; text-transform: uppercase; color: var(--ouro-txt); }
+#rkPills::before, #rkPer::before, #barraPer::before, #cartPers::before { flex: none; padding: 0 6px 0 9px; font: 800 10.5px var(--f-corpo); letter-spacing: .08em; text-transform: uppercase; color: var(--ouro-txt); }
 #rkPills::before { content: "Ranking"; }
-#barraPer::before, #cartPers::before { content: "Período"; }
+#barraPer::before, #cartPers::before, #rkPer::before { content: "Período"; }
+/* período do ranking: só informa (não é botão), com a mesma cara da opção escolhida nas barras de período */
+#rkPer > .rk-per-val { padding: 4px 11px; border-radius: var(--r-pill); background: var(--ouro); color: #20236a; font: 800 12.5px var(--f-corpo);
+  box-shadow: 0 2px 7px color-mix(in srgb, var(--ouro) 55%, transparent); white-space: nowrap; }
 .pf-per-tag { background: var(--ouro); color: #20236a; }                    /* ficha com um período só: a etiqueta no mesmo dourado */
 .opcoes:has(> #rkPills) { border: 0; background: none; padding: 0; box-shadow: none; }      /* sem a caixa das opções em volta da barra */
 .rel-alvo { display: inline-flex; align-items: center; gap: 8px; }        /* índice de referência, à direita do seletor (só nos relativos) */

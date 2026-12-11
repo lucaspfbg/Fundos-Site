@@ -6096,7 +6096,9 @@ function renderRankings() {
   renderRkTudo();
   avisoDestaqueRk();
 }
-function renderRkTudo() { renderRkBotao(); renderRkTabela(); renderRkPontos(); renderRkJM(); renderRkCorr(); renderRkPesos(); avisoDestaqueRk(); cotasVisiveisRk(); }
+// período do cálculo do ranking ativo, em destaque ao lado da escolha do ranking (só mostra; muda no tipo de ranking)
+function renderRkPer() { const R = rkAtivo(); $("#rkPer").innerHTML = R?.M?.periodo ? `<span class="rk-per-val">${esc(rotPer(R.M.periodo))}</span>` : ""; }
+function renderRkTudo() { renderRkPer(); renderRkBotao(); renderRkTabela(); renderRkPontos(); renderRkJM(); renderRkCorr(); renderRkPesos(); avisoDestaqueRk(); cotasVisiveisRk(); }
 function renderRkBotao() {                       // botão da barra fixa (acompanha a rolagem) e o de baixo da tabela
   const R = rkAtivo(), n = R?.ordem.length || 0, todos = !!st.rkTodos;
   for (const b of $$(".rk-alterna")) {
