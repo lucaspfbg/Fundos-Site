@@ -1222,7 +1222,8 @@ details.sem-dados > summary { font-weight: 600; }
   .barra .mini-btn .rot, .rk-fixa .mini-btn .rot { display: none; }
   .rot-l { display: none; }
   .rot-c { display: inline; }
-  #barraPer, #cartPers, #rkPills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* tela estreita: as opções quebram em mais de uma linha (todas à vista, sem rolar de lado) */
+  #barraPer, #cartPers, #rkPills { flex-wrap: wrap; }
   #barraPer > button, #cartPers > button, #rkPills > button { flex: none; white-space: nowrap; }
   #barraPer, #cartPers { flex: 1 1 100%; }
   .barra .slider { flex: 1 1 100%; min-width: 0; }
