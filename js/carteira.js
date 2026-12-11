@@ -8,17 +8,24 @@ const nivelAsof = (s, dia) => { const i = upperBound(s.d, dia) - 1; return i >= 
 /**
  * ativos: [{ s: { d, L }, nome }]; pesos: frações que somam 1; ini/fim: dias; rebal: meses entre rebalanceamentos (0 = nunca).
  * O período efetivo começa quando todos os ativos têm dado e termina no último dia em que todos têm dado.
+ * entrada = true ("Desde o início"): começa na 1ª cota do ativo mais antigo e cada ativo entra no dia da sua 1ª cota. Até lá
+ * os pesos dos que já existem são reescalados para somar 100%, e a carteira é rebalanceada a cada entrada.
  */
-export function simularCarteira(ativos, pesos, { ini, fim, rebal = 0, detalhe = false }) {
-  const comeco = Math.max(ini, ...ativos.map((a) => a.s.d[0]));
+export function simularCarteira(ativos, pesos, { ini, fim, rebal = 0, detalhe = false, entrada = false }) {
+  const primeiros = ativos.map((a) => a.s.d[0]);
+  const comeco = Math.max(ini, entrada ? Math.min(...primeiros) : Math.max(...primeiros));
   const ultimos = ativos.map((a) => a.s.d[a.s.d.length - 1]);
   const termino = Math.min(fim, ...ultimos);
   const dias = [];
   for (let x = comeco; x <= termino; x++) if (ehUtil(x)) dias.push(x);
   if (dias.length < 3) return null;
   const n = ativos.length, T = dias.length;
-  const niveis = ativos.map((a) => Float64Array.from(dias, (x) => nivelAsof(a.s, x)));
-  let pos = pesos.slice(), total = 1;
+  // t0: índice do dia em que cada ativo passa a ter cota (0 = desde o começo); antes disso o nível fica parado no da 1ª cota
+  const t0 = primeiros.map((p) => { let t = 0; while (t < T && dias[t] < p) t++; return t; });
+  if (t0.some((t) => t >= T - 1)) return null;
+  const niveis = ativos.map((a, k) => { const L = Float64Array.from(dias, (x) => nivelAsof(a.s, x)); L.fill(L[t0[k]], 0, t0[k]); return L; });
+  const pesosEm = (t) => { const w = pesos.map((p, k) => (t0[k] <= t ? p : 0)), s = w.reduce((a, b) => a + b, 0); return w.map((x) => x / s); };
+  let pos = pesosEm(0), total = 1;
   const ganho = new Float64Array(n), valor = new Float64Array(T);
   valor[0] = 1;
   // detalhe (só para baixar os dados): posição de cada ativo no fim de cada dia e o ganho do dia
@@ -33,12 +40,14 @@ export function simularCarteira(ativos, pesos, { ini, fim, rebal = 0, detalhe = 
     }
     total = pos.reduce((s, v) => s + v, 0);
     valor[t] = total;
+    // um ativo entrou hoje (1ª cota): a carteira é rebalanceada já com ele
+    if (t0.includes(t)) { pos = pesosEm(t).map((w) => w * total); if (detalhe) for (let k = 0; k < n; k++) posDia[k][t] = pos[k]; continue; }
     // rebalanceia no último dia útil do mês de rebalanceamento (mensal, trimestral = mar/jun/set/dez, etc.)
-    if (rebal && t < T - 1 && mesDe(dias[t + 1]) !== mesDe(dias[t]) && (mesDe(dias[t]) % 12 + 1) % rebal === 0) pos = pesos.map((w) => w * total);
+    if (rebal && t < T - 1 && mesDe(dias[t + 1]) !== mesDe(dias[t]) && (mesDe(dias[t]) % 12 + 1) % rebal === 0) pos = pesosEm(t).map((w) => w * total);
   }
   const porAtivo = niveis.map((L) => Float64Array.from(L, (v) => v / L[0]));
   return { dias, valor, contrib: Array.from(ganho), porAtivo, posDia, ganhoDia, cortadoIni: comeco > ini, cortadoFim: termino < fim,
-    limitante: termino < fim ? ativos[ultimos.indexOf(termino)].nome : null };
+    entrada: entrada ? t0 : null, limitante: termino < fim ? ativos[ultimos.indexOf(termino)].nome : null };
 }
 
 /** Estatísticas de uma série de valores diários (base qualquer). cdiAnual: CDI anualizado no mesmo período (para o Sharpe). */

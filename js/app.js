@@ -57,8 +57,8 @@ function cartSegura(c) {
     nome: txtSeguro(c.nome, 80) || "",                                     // nome da carteira salva que foi carregada (vazio: montada aqui)
     perMeses: perCartSeguro(c.perMeses) };
 }
-// período da carteira: N meses (3, 12, 24, 36, 60), "mes", "ano" ou "inicio"; 0 = datas escolhidas à mão (Personalizado)
-const PER_CART = [3, 12, 24, 36, 60, "mes", "ano", "inicio"];
+// período da carteira: N meses (3, 12, 24, 36, 60), "mes", "ano", "inicio" ou "otimo"; 0 = datas escolhidas à mão (Personalizado)
+const PER_CART = [3, 12, 24, 36, 60, "mes", "ano", "inicio", "otimo"];
 function perCartSeguro(p) { const n = Number(p); return PER_CART.includes(n) ? n : PER_CART.includes(p) ? p : 0; }
 // datas [início, fim] (em dias) de um período da carteira; Mês e Ano usam a referência escolhida na lateral da análise
 function datasPerCart(p) {
@@ -66,9 +66,10 @@ function datasPerCart(p) {
   if (p === "mes") { const [a, m] = ($("#refMes").value || "").split("-").map(Number); if (!a) return null;
     const i = diaYMD(a, m, 1); return [i, Math.min(f, somarMeses(i, 1) - 1)]; }
   if (p === "ano") { const a = Number($("#refAno").value); if (!a) return null; return [diaYMD(a, 1, 1), Math.min(f, diaYMD(a, 12, 31))]; }
-  if (p === "inicio") {             // desde que todos os ativos têm cotas (a simulação só começa aí de qualquer jeito)
+  // "inicio": desde a 1ª cota do ativo mais antigo (os outros entram quando começam); "otimo": desde que todos têm cotas
+  if (p === "inicio" || p === "otimo") {
     const prim = st.cart.itens.map(serieItem).filter(Boolean).map((s) => s.d[0]);
-    return [prim.length ? Math.max(...prim) : diaYMD(2000, 1, 1), f];
+    return [prim.length ? (p === "inicio" ? Math.min : Math.max)(...prim) : diaYMD(2000, 1, 1), f];
   }
   return [somarMeses(f, -p), f];
 }
@@ -2249,13 +2250,14 @@ function usarPeriodoAtivo(recalcular = true) {
 
 // ---------- simulação e resumo (indicadores + contribuição de cada ativo)
 // simulação e estatísticas de uma carteira no período (a montada na página e cada carteira comparada usam o mesmo cálculo)
-function resultadoCart(c, ini, fim, ref = c.ref) {
+// entrada: no "Desde o início" cada ativo entra na carteira no dia da sua 1ª cota (antes, os outros dividem o peso)
+function resultadoCart(c, ini, fim, ref = c.ref, entrada = st.cart.perMeses === "inicio") {
   const validos = c.itens.filter((it) => (Number(it.peso) || 0) > 0 && serieItem(it));
   const faltam = c.itens.filter((it) => it.tipo === "f" && !serieItem(it)).length;
   if (!validos.length) return { erro: c.itens.length ? (faltam ? "faltam" : "sem peso") : "vazia", faltam };
   const soma = validos.reduce((a, it) => a + Number(it.peso), 0), pesos = validos.map((it) => Number(it.peso) / soma);
   const ativos = validos.map((it) => ({ s: serieItem(it), nome: nomeItem(it) }));
-  const sim = simularCarteira(ativos, pesos, { ini, fim, rebal: Number(c.rebal) });
+  const sim = simularCarteira(ativos, pesos, { ini, fim, rebal: Number(c.rebal), entrada });
   if (!sim) return { erro: "sem dias", faltam };
   const d0 = sim.dias[0], dN = sim.dias[sim.dias.length - 1];
   const umSo = (s, nome) => (s ? simularCarteira([{ s, nome }], [1], { ini: d0, fim: dN }) : null);
@@ -2263,11 +2265,13 @@ function resultadoCart(c, ini, fim, ref = c.ref) {
   // índices de taxa e de inflação quase não oscilam: o Sharpe deles não tem sentido e fica de fora
   const semSharpe = (it) => it.tipo === "i" && INDICES[it.v]?.tipo !== "preco";
   const est = (it, dias, v) => { const e = estatisticas(dias, v, cdiAnual); if (e && semSharpe(it)) e.sharpe = null; return e; };
-  const eT = estatisticas(sim.dias, sim.valor, cdiAnual), eA = sim.porAtivo.map((v, k) => est(validos[k], sim.dias, v));
+  const eT = estatisticas(sim.dias, sim.valor, cdiAnual), eA = sim.porAtivo.map((v, k) => {
+    const i = sim.entrada?.[k] || 0; return est(validos[k], sim.dias.slice(i), v.slice(i));      // cada ativo medido desde que tem cota
+  });
   const simRef = umSo(serieItem(ref), ref.rot), eRef = simRef ? est(ref, simRef.dias, simRef.valor) : null;
-  const rebal = Number(c.rebal), simBH = rebal ? simularCarteira(ativos, pesos, { ini, fim, rebal: 0 }) : null;
+  const rebal = Number(c.rebal), simBH = rebal ? simularCarteira(ativos, pesos, { ini, fim, rebal: 0, entrada }) : null;
   const eBH = simBH ? estatisticas(simBH.dias, simBH.valor, cdiAnual) : null;
-  return { validos, pesos, ativos, sim, d0, dN, simRef, eT, eA, eRef, simBH, eBH, cdiAnual, rebal, faltam,
+  return { validos, pesos, ativos, sim, d0, dN, simRef, eT, eA, eRef, simBH, eBH, cdiAnual, rebal, faltam, entrada,
     nomes: validos.map(nomeItem), cores: validos.map(corItem) };
 }
 function calcularCarteira() {
@@ -2297,9 +2301,12 @@ function periodoCartHTML() {
   const R = st.cartRes, c = st.cart; if (!R) return "";
   const ini = diaDe(new Date(c.ini)), fim = diaDe(new Date(c.fim)), nome = (k) => `<b>${esc(R.nomes[k])}</b>`;
   const prim = R.ativos.map((a) => a.s.d[0]), ult = R.ativos.map((a) => a.s.d[a.s.d.length - 1]);
-  const kIni = prim.indexOf(Math.max(...prim)), kFim = ult.indexOf(Math.min(...ult));
+  const kIni = prim.indexOf((R.entrada ? Math.min : Math.max)(...prim)), kFim = ult.indexOf(Math.min(...ult));
   const motivos = [];
   if (prim[kIni] > ini) motivos.push(`começa depois de ${fmtData(ini)} porque ${nome(kIni)} só tem cotas desde ${fmtData(prim[kIni])}`);
+  // "Desde o início": quem começou depois entra no dia da 1ª cota (até lá os outros dividem o peso dele)
+  if (R.entrada) { const tarde = R.sim.entrada.map((t, k) => (t > 0 ? `${nome(k)} em ${fmtData(R.sim.dias[t])}` : "")).filter(Boolean);
+    if (tarde.length) motivos.push(`entra${tarde.length > 1 ? "m" : ""} depois, no dia da 1ª cota: ${tarde.join(", ")} (até lá os outros ativos dividem o peso)`); }
   if (fim - ult[kFim] > 7) motivos.push(`termina antes de ${fmtData(fim)} porque a última cota de ${nome(kFim)} é de ${fmtData(ult[kFim])}`);
   return `<p class="nota cart-periodo${motivos.length ? " cart-periodo-aviso" : ""}">Período calculado: <b>${fmtData(R.d0)} a ${fmtData(R.dN)}</b> (${br(R.sim.dias.length, 0)} dias úteis)` +
     (motivos.length ? ` · ${motivos.join("; ")}.` : "") + `</p>`;
@@ -2593,11 +2600,11 @@ function calcularCartJM() {
   });
   let lista = [], simJ = null;
   if (R) {
-    simJ = simularCarteira(R.ativos, R.pesos, { ini, fim, rebal: R.rebal });
+    simJ = simularCarteira(R.ativos, R.pesos, { ini, fim, rebal: R.rebal, entrada: R.entrada });
     lista = [...(simJ ? [{ nome: `★ ${nomeCart()}`, cor: corCarteira(), forte: true, f: pseudoFundo(simJ.dias, simJ.valor) }] : []), ...ativosJM(R, (k) => R.nomes[k])];
   } else st.cartCompRes.lista.forEach(({ nome, R: Rc }, i) => {            // comparação: cada carteira refeita no período da janela móvel
     if (Rc.erro) return;
-    const sj = simularCarteira(Rc.ativos, Rc.pesos, { ini, fim, rebal: Rc.rebal });
+    const sj = simularCarteira(Rc.ativos, Rc.pesos, { ini, fim, rebal: Rc.rebal, entrada: Rc.entrada });
     if (st.cartAbertas.has(i)) lista.push(...ativosJM(Rc, (k) => rotuloFundoComp(Rc, k, nome)));
     if (sj) lista.push({ nome, cor: corComp(i), forte: true, f: pseudoFundo(sj.dias, sj.valor), _cart: i });
   });
@@ -2614,7 +2621,7 @@ function renderCartJM() {
   const prim = Math.min(...jm.lista.map((x) => x.resumo.primeira)), ult = Math.max(...jm.lista.map((x) => x.resumo.ultima));
   $("#cartJmInfo").innerHTML = [`<b>${jm.p.meses} meses</b> de aplicação`, `benchmark: <b>${esc(jm.nomeB || "nenhum")}</b>`,
     `aplicações de <b>${fmtData(prim)}</b> a <b>${fmtData(ult)}</b>`, `<b>${br(n, 0)}</b> janelas`].map((t) => `<span>${t}</span>`).join("") +
-    (jm.simJ?.cortadoIni ? `<span class="aviso-chip">a carteira só começa em ${fmtData(jm.simJ.dias[0])}, quando todos os ativos têm cota</span>` : "") +
+    (jm.simJ?.cortadoIni ? `<span class="aviso-chip">a carteira só começa em ${fmtData(jm.simJ.dias[0])}, ${jm.simJ.entrada ? "na 1ª cota do ativo mais antigo" : "quando todos os ativos têm cota"}</span>` : "") +
     (!jm.simJ && !jm.comp ? `<span class="aviso-chip">a carteira não tem dias em comum nesse intervalo; aparecem só os ativos</span>` : "");
   const series = jm.lista.map((x) => { const v = x.linhas.filter((l) => l.dif != null); return { nome: x.nome, c: x.c, cor: x.cor, forte: x.forte, fraca: x.fraca, _cart: x._cart, x: v.map((l) => l.ini), y: v.map((l) => l.dif) }; });
   grafico("gCartJM", series, { ref: 0, xMin: prim, xMax: ult, tituloX: (x) => `Aplicação em ${fmtData(x)}` });
@@ -2997,7 +3004,7 @@ function blocosBrutos(k) {
   }
   if (k === "rawCart") {
     const R = st.cartRes, c = st.cart;
-    const det = simularCarteira(R.ativos, R.pesos, { ini: diaDe(new Date(c.ini)), fim: diaDe(new Date(c.fim)), rebal: R.rebal, detalhe: true });
+    const det = simularCarteira(R.ativos, R.pesos, { ini: diaDe(new Date(c.ini)), fim: diaDe(new Date(c.fim)), rebal: R.rebal, detalhe: true, entrada: R.entrada });
     const v0 = Number(c.valor) || 0, linhas = [];
     for (let t = 0; t < det.dias.length; t++) {
       R.validos.forEach((it, k2) => linhas.push([det.dias[t], R.nomes[k2], det.porAtivo[k2][t], det.posDia[k2][t] * v0, det.posDia[k2][t] / det.valor[t], det.ganhoDia[k2][t] * v0]));
