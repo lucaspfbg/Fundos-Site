@@ -2,7 +2,8 @@
 // Datas são representadas como número de dias desde 01/01/1970 (UTC) para ficar rápido.
 
 // "Ótimo": desde a data em que todos os fundos selecionados já têm cotas (a 1ª cota do fundo mais novo)
-export const PERIODOS = ["Mês", "Ano", "3 Meses", "12 Meses", "24 Meses", "36 Meses", "60 Meses", "Vida Toda", "Ótimo", "Personalizado"];
+// "Mês": o mês de referência (de início, o mês atual, mesmo incompleto); "Mês anterior": o mês fechado antes dele
+export const PERIODOS = ["Mês", "Mês anterior", "Ano", "3 Meses", "12 Meses", "24 Meses", "36 Meses", "60 Meses", "Vida Toda", "Ótimo", "Personalizado"];
 const MESES_PERIODO = { "3 Meses": 3, "12 Meses": 12, "24 Meses": 24, "36 Meses": 36, "60 Meses": 60 };
 // "N Meses" com qualquer N (ex.: "18 Meses", "48 Meses"): usado pelos tipos de cálculo dos rankings
 export const mesesDoPeriodo = (p) => MESES_PERIODO[p] ?? (/^\s*(\d{1,3})\s*mes(es)?\s*$/i.test(String(p)) ? Number(String(p).match(/\d+/)[0]) : null);
@@ -60,7 +61,7 @@ export function upperBound(arr, x) { let lo = 0, hi = arr.length; while (lo < hi
 export function limitesPeriodo(d, periodo, { ref, ini, fim, fimComum, iniOtimo } = {}) {
   if (!d.length) return null;
   let limIni, limFim;
-  if (periodo === "Mês") { const [a, m] = partes(ref); limIni = diaYMD(a, m, 1); limFim = fimDoMes(ref); }
+  if (periodo === "Mês" || periodo === "Mês anterior") { const [a, m] = partes(ref); limIni = diaYMD(a, m, 1); limFim = fimDoMes(ref); }
   else if (periodo === "Ano") { const [a] = partes(ref); limIni = diaYMD(a, 1, 1); limFim = diaYMD(a, 12, 31); }
   // fimComum: cota mais recente entre os fundos selecionados. Todos usam o mesmo início, mesmo os que pararam antes
   // (o VBA usava a última cota de cada fundo, o que dava períodos diferentes para fundos cancelados)

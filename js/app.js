@@ -57,14 +57,14 @@ function cartSegura(c) {
     nome: txtSeguro(c.nome, 80) || "",                                     // nome da carteira salva que foi carregada (vazio: montada aqui)
     perMeses: perCartSeguro(c.perMeses) };
 }
-// período da carteira: N meses (3, 12, 24, 36, 60), "mes", "ano", "inicio" ou "otimo"; 0 = datas escolhidas à mão (Personalizado)
-const PER_CART = [3, 12, 24, 36, 60, "mes", "ano", "inicio", "otimo"];
+// período da carteira: N meses (3, 12, 24, 36, 60), "mes", "mesant" (mês anterior), "ano", "inicio" ou "otimo"; 0 = datas escolhidas à mão (Personalizado)
+const PER_CART = [3, 12, 24, 36, 60, "mes", "mesant", "ano", "inicio", "otimo"];
 function perCartSeguro(p) { const n = Number(p); return PER_CART.includes(n) ? n : PER_CART.includes(p) ? p : 0; }
 // datas [início, fim] (em dias) de um período da carteira; Mês e Ano usam a referência escolhida na lateral da análise
 function datasPerCart(p) {
   const f = fimBase();
-  if (p === "mes") { const [a, m] = ($("#refMes").value || "").split("-").map(Number); if (!a) return null;
-    const i = diaYMD(a, m, 1); return [i, Math.min(f, somarMeses(i, 1) - 1)]; }
+  if (p === "mes" || p === "mesant") { const [a, m] = ($("#refMes").value || "").split("-").map(Number); if (!a) return null;
+    const i = p === "mes" ? diaYMD(a, m, 1) : somarMeses(diaYMD(a, m, 1), -1); return [i, Math.min(f, somarMeses(i, 1) - 1)]; }
   if (p === "ano") { const a = Number($("#refAno").value); if (!a) return null; return [diaYMD(a, 1, 1), Math.min(f, diaYMD(a, 12, 31))]; }
   // "inicio": desde a 1ª cota do ativo mais antigo (os outros entram quando começam); "otimo": desde que todos têm cotas
   if (p === "inicio" || p === "otimo") {
@@ -145,7 +145,7 @@ async function iniciar() {
     for (const f of lista) st.porCnpj.set(f.CNPJ, f);
     const ultimo = st.idx.cdi.d[st.idx.cdi.d.length - 1];
     const [a, m] = partes(ultimo);
-    $("#refMes").value = m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;   // mês anterior
+    $("#refMes").value = `${a}-${String(m).padStart(2, "0")}`;   // mês atual (incompleto); o "Mês anterior" é o fechado antes dele
     $("#refAno").value = a;
     $("#pIni").value = `${a - 3}-${String(m).padStart(2, "0")}-01`;
     $("#pFim").value = isoDe(ultimo);
@@ -248,7 +248,7 @@ function atualizarSidebar() {
   $("#selMostrar").textContent = st.selAberta ? "Ocultar" : "Mostrar"; $("#selMostrar").setAttribute("aria-expanded", String(!!st.selAberta));
   // períodos
   $$("#periodos button").forEach((b) => b.setAttribute("aria-pressed", st.periodos.has(b.dataset.p)));
-  $("#campoMes").hidden = !st.periodos.has("Mês");
+  $("#campoMes").hidden = !st.periodos.has("Mês") && !st.periodos.has("Mês anterior");
   $("#campoAno").hidden = !st.periodos.has("Ano");
   $("#campoPers").hidden = !st.periodos.has("Personalizado");
   const pronto = st.sel.length && st.periodos.size && (!st.periodos.has("Personalizado") || ($("#pIni").value && $("#pFim").value));
@@ -936,7 +936,7 @@ async function calcular() {
     const res = { apelidos: apel, fundos, periodos: {}, fimComum, fimPer, sel };
     // calcula todos os períodos (a barra do topo troca entre eles sem novo cálculo); o personalizado só se estiver marcado
     for (const per of PERIODOS.filter((p) => p !== "Personalizado" || st.periodos.has(p))) {
-      const ref = per === "Mês" ? diaYMD(ma, mm, 15) : per === "Ano" ? diaYMD(Number($("#refAno").value), 1, 1) : null;
+      const ref = per === "Mês" ? diaYMD(ma, mm, 15) : per === "Mês anterior" ? somarMeses(diaYMD(ma, mm, 15), -1) : per === "Ano" ? diaYMD(Number($("#refAno").value), 1, 1) : null;
       const linhas = [], semDados = [], series = new Map();
       for (const c of sel) {
         const f = fundos.get(c);
@@ -3592,7 +3592,7 @@ function sincronizarUrl() {
   const fundos = st.sel.join(",");
   pon("fundos", fundos.length <= 1500 ? fundos : "");
   pon("per", [...st.periodos].join(","));
-  pon("mes", st.periodos.has("Mês") ? $("#refMes").value : "");
+  pon("mes", st.periodos.has("Mês") || st.periodos.has("Mês anterior") ? $("#refMes").value : "");
   pon("ano", st.periodos.has("Ano") ? $("#refAno").value : "");
   pon("ini", st.periodos.has("Personalizado") ? $("#pIni").value : "");
   pon("fim", st.periodos.has("Personalizado") ? $("#pFim").value : "");
