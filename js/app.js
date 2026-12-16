@@ -3722,6 +3722,8 @@ const PORTAL_ATIVO = /^https:\/\//.test(PORTAL_URL || "");
 // ?ir=fundos: o portal devolve a pessoa direto para cá com o passe (sem passar pela tela de cartões)
 const PORTAL_ENTRAR = PORTAL_ATIVO ? PORTAL_URL + (PORTAL_URL.includes("?") ? "&" : "?") + "ir=fundos" : "";
 const VOLTA_PORTAL = "fundos.voltaPortal";    // tela em que estava ao clicar em "Área da equipe", para voltar a ela
+// de onde veio o login (vai para a aba Acessos do Apps Script): "site" = clicou em "Área da equipe" aqui; "portal" = abriu pelo cartão do Portal
+let ORIGEM_PASSE = "portal";
 const PASSE_PORTAL = (() => {
   try {
     const u = new URL(location.href), p = u.searchParams.get("sso");
@@ -3729,6 +3731,7 @@ const PASSE_PORTAL = (() => {
       u.searchParams.delete("sso");
       try {                                       // voltou do portal: reabre a tela em que estava (fundos, página, períodos)
         const v = JSON.parse(localStorage.getItem(VOLTA_PORTAL) || "null"); localStorage.removeItem(VOLTA_PORTAL);
+        if (v && Date.now() - v.em < 15 * 60000) ORIGEM_PASSE = "site";     // saiu daqui pelo botão "Área da equipe" (janela bloqueada)
         if (v && typeof v.q === "string" && Date.now() - v.em < 15 * 60000 && !u.search) u.search = v.q;
       } catch { /* sem armazenamento */ }
       history.replaceState(null, "", u);
@@ -3837,7 +3840,7 @@ window.addEventListener("message", (e) => {
     if (e.source?.top !== janelaPortal) return;                                                          // e de dentro da janela aberta aqui
   } catch { return; }
   janelaPortal = null;
-  entrarPeloPortal(d.passe.replace(/ /g, "+"));
+  entrarPeloPortal(d.passe.replace(/ /g, "+"), "site");
 });
 function abrirLogin() {
   if (PORTAL_ATIVO) { entrarPelaJanela(); return; }
@@ -3870,9 +3873,9 @@ async function entrarEquipe() {
 }
 // aviso fixo embaixo do botão "Área da equipe" (o do menu lateral fica escondido com o menu fechado); some ao entrar
 function avisoEquipe(texto) { $("#equipeErro").textContent = texto; $("#equipeErro").hidden = false; }
-async function entrarPeloPortal(passe) {
+async function entrarPeloPortal(passe, origem = ORIGEM_PASSE) {
   st.equipe = { nome: "…" }; desenharEquipe();
-  const r = await apiEquipe("portal", { passe });
+  const r = await apiEquipe("portal", { passe, origem });
   if (!r.ok) {
     st.equipe = null; desenharEquipe();
     const erro = r.erro || "Não foi possível entrar pelo portal.";
